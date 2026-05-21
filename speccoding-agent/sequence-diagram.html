@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>SpecCoding 真实交互时序图（标准 Agent + Tool-Use）</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg:#0f1419; --panel:#1a2129; --border:#2a323d; --text:#e6edf3;
+    --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; --orange:#d29922;
+    --purple:#bc8cff; --code-bg:#161b22; --code-text:#c9d1d9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6;padding:32px;max-width:1400px;margin:0 auto}
+  h1{font-size:28px;margin-bottom:8px}
+  h2{font-size:18px;margin:32px 0 12px;border-left:3px solid var(--accent);padding-left:12px}
+  .meta{color:var(--muted);font-size:14px;margin-bottom:24px}
+  .meta strong{color:var(--accent)}
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0 32px}
+  .stat{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:12px 16px}
+  .stat .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px}
+  .stat .value{font-size:20px;font-weight:600;margin-top:4px;color:var(--accent);font-family:'SF Mono','Monaco',monospace}
+  .stat .value.purple{color:var(--purple)}
+  .stat .value.green{color:var(--green)}
+  .mermaid-wrap{background:#fff;border-radius:8px;padding:24px;overflow-x:auto;margin-bottom:32px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:8px;margin-bottom:12px;overflow:hidden}
+  .card.llm{border-color:var(--purple);box-shadow:0 0 0 1px rgba(188,140,255,0.25)}
+  .card summary{cursor:pointer;padding:14px 18px;display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;font-weight:500;list-style:none;user-select:none}
+  .card summary::-webkit-details-marker{display:none}
+  .card summary:hover{background:#1f2630}
+  .card[open] summary{border-bottom:1px solid var(--border)}
+  .icon{font-size:20px;color:var(--accent)}
+  .card.llm .icon{color:var(--purple)}
+  .title{font-size:15px}
+  .sub{color:var(--muted);font-size:12px;font-family:'SF Mono','Monaco',monospace}
+  .dt{color:var(--orange);font-size:12px;font-family:'SF Mono','Monaco',monospace}
+  .step-name{color:var(--muted);font-size:11px;font-family:'SF Mono','Monaco',monospace;background:#0d1117;padding:2px 8px;border-radius:4px}
+  .body{padding:18px}
+  .kv{margin-bottom:14px;display:grid;grid-template-columns:200px 1fr;gap:12px;align-items:start}
+  .kv:last-child{margin-bottom:0}
+  .k{font-family:'SF Mono','Monaco',monospace;color:var(--green);font-size:13px;padding-top:8px}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:6px;padding:12px;overflow-x:auto;max-height:400px}
+  code{font-family:'SF Mono','Monaco','Menlo',monospace;font-size:12px;color:var(--code-text);white-space:pre-wrap;word-break:break-all}
+  .note{background:#1a2530;border-left:3px solid var(--accent);padding:12px 16px;margin:16px 0;border-radius:0 6px 6px 0;font-size:13px;color:var(--muted)}
+  .note strong{color:var(--text)}
+  .note.purple{border-color:var(--purple)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:8px;overflow:hidden;margin:16px 0}
+  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+  th{background:#1f2630;color:var(--accent);font-weight:600}
+  .badge-purple{background:rgba(188,140,255,0.18);color:var(--purple);padding:2px 8px;border-radius:4px;font-family:'SF Mono','Monaco',monospace;font-size:12px}
+  .badge-green{background:rgba(63,185,80,0.18);color:var(--green);padding:2px 8px;border-radius:4px;font-family:'SF Mono','Monaco',monospace;font-size:12px}
+  .badge-orange{background:rgba(210,153,34,0.22);color:var(--orange);padding:2px 8px;border-radius:4px;font-family:'SF Mono','Monaco',monospace;font-size:12px}
+  .badge-red{background:rgba(248,81,73,0.22);color:#f85149;padding:2px 8px;border-radius:4px;font-family:'SF Mono','Monaco',monospace;font-size:12px}
+
+  /* Tool cards (6 个 tool 详解) */
+  .tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:16px;margin:16px 0 32px}
+  .tool-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:10px}
+  .tool-card:hover{border-color:var(--accent)}
+  .tool-head{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:4px}
+  .tool-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#0d1117;font-weight:700;font-size:14px;flex-shrink:0}
+  .tool-name{flex:1;font-size:15px;color:var(--accent);font-weight:600}
+  .tool-fr{font-size:11px;color:var(--muted);background:#0d1117;padding:3px 10px;border-radius:4px;font-family:'SF Mono','Monaco',monospace}
+  .tool-purpose{font-size:14px;color:var(--text);font-weight:500;line-height:1.5}
+  .tool-row{font-size:13px;color:var(--muted);line-height:1.6}
+  .tool-row code{background:#0d1117;padding:1px 6px;border-radius:3px;font-size:12px;color:var(--green)}
+  .tag{display:inline-block;background:rgba(88,166,255,0.15);color:var(--accent);padding:1px 8px;border-radius:3px;font-size:11px;font-weight:600;margin-right:6px;font-family:'SF Mono','Monaco',monospace}
+
+  /* Common rules (5 条共同规律) */
+  .rules-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px;margin:16px 0 32px}
+  .rule{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:18px;position:relative}
+  .rule-num{position:absolute;top:12px;right:14px;font-size:48px;font-weight:800;color:var(--border);line-height:1;font-family:'SF Mono','Monaco',monospace}
+  .rule-title{font-size:15px;font-weight:600;color:var(--accent);margin-bottom:10px;padding-right:50px}
+  .rule-body{font-size:13px;color:var(--muted);line-height:1.7}
+  .rule-body code{background:#0d1117;padding:1px 6px;border-radius:3px;font-size:12px;color:var(--green)}
+  .rule-body strong{color:var(--text)}
+  footer{margin-top:48px;padding-top:24px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+
+<h1>SpecCoding 真实交互时序图 · 标准 Agent + Tool-Use 模式</h1>
+<div class="meta">
+  从用户输入到结果展示的完整链路 ·
+  数据来源：本地 instrumented 真实跑通的报文（<code>trace.json</code>） ·
+  采样输入: <code>随着移动互联网的普及，用户对账户安全与登录便捷性的要求日益提高。本需求旨在为产品...</code> · mode = <code>prd</code> · tool 由 LLM 选择 = <code>generate_prd</code>
+</div>
+
+<div class="stat-grid">
+  <div class="stat"><div class="label">总耗时</div><div class="value">63.45 s</div></div>
+  <div class="stat"><div class="label">LLM 调用次数</div><div class="value purple">3 次</div></div>
+  <div class="stat"><div class="label">#1 决策选 tool</div><div class="value purple">3.6 s</div></div>
+  <div class="stat"><div class="label">#2 内容生成</div><div class="value purple">36.71 s</div></div>
+  <div class="stat"><div class="label">#3 LLM 总结(丢弃)</div><div class="value purple">23.0 s</div></div>
+  <div class="stat"><div class="label">注册 tool 数</div><div class="value green">6</div></div>
+  <div class="stat"><div class="label">交互步骤数</div><div class="value">13</div></div>
+</div>
+
+<div class="note purple">
+  <strong>什么是"标准 Agent + Tool-Use"？</strong><br>
+  和上一版"简化 dispatch"不同，这版严格遵循 <code>SPEC.md §4</code>：
+  <ul style="margin:8px 0 0 20px;color:var(--text)">
+    <li>不再用 boto3 直调 Bedrock，全部走 <code>Strands Agents SDK</code></li>
+    <li>主 Agent 把 6 个 <code>@tool</code> 的 schema 注入 LLM 请求的 <code>toolConfig</code></li>
+    <li>由 <strong>LLM 自己决策</strong>调用哪个 tool（FR-07 颗粒度自动判断也是这么实现的）</li>
+    <li>Strands 自动执行被选中的 tool，把 <code>toolResult</code> 加进 messages</li>
+    <li><strong>关键 trick</strong>：Strands 默认会让 LLM 再调一次"总结" tool result（call #3），但我们要的是
+      <strong>结构化 JSON</strong>不是自然语言。所以实现上 <code>process()</code> 直接从
+      <code>agent.messages</code> 抽最后一个 <code>toolResult</code> 块的内容返回，
+      <strong>丢弃 call #3 的输出</strong>（call #3 仍发生，但被忽略）</li>
+  </ul>
+</div>
+
+<h2>3 次 LLM 调用对比</h2>
+<table>
+  <thead>
+    <tr><th>调用</th><th>角色</th><th>是否带 tool schema</th><th>耗时</th><th>用途</th><th>本工程是否使用其输出</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><span class="badge-purple">LLM #1</span></td><td>主 Agent</td>
+      <td>✅ 带 6 个 tool schema</td><td>3.6s</td>
+      <td>让 LLM 选 tool 并构造参数</td>
+      <td>✅ 用（toolUse 块决定执行哪个 tool）</td>
+    </tr>
+    <tr>
+      <td><span class="badge-purple">LLM #2</span></td><td>tool 内部</td>
+      <td>❌ 无 tool（纯文本生成）</td><td>36.71s</td>
+      <td>tool 函数内部生成结构化 JSON</td>
+      <td>✅ 用（解析为 PRD 字段）</td>
+    </tr>
+    <tr>
+      <td><span class="badge-purple">LLM #3</span></td><td>主 Agent</td>
+      <td>✅ 仍带 6 个 tool schema</td><td>23.0s</td>
+      <td>让 LLM 用自然语言"总结" tool result</td>
+      <td>❌ <strong>丢弃</strong>（直接从 messages 抽 toolResult）</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>主流程 Sequence Diagram</h2>
+<div class="mermaid-wrap">
+<pre class="mermaid">
+
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant V as Vue<br/>(localhost:5173)
+    participant F as FastAPI<br/>(localhost:8000)
+    participant A as Main Agent<br/>(注册 6 tools)
+    participant M as BedrockModel<br/>(Strands SDK)
+    participant E as Strands<br/>Tool Executor
+    participant T as @tool<br/>generate_prd
+    participant I as Inner LLM Agent<br/>(no tools)
+    participant C as AWS Bedrock<br/>Claude Sonnet 4.6
+
+    U->>V: 输入需求 + mode=prd
+    V->>F: POST /api/process<br/>{"input":"...","mode":"prd"}
+    F->>A: process_with_meta(input,mode)
+    Note over A: agent.messages = []<br/>构造 prompt 引导调 generate_prd
+    A->>M: invoke(prompt)
+    Note right of A: 🧠 LLM #1 — 决策
+
+    M->>C: Converse API call<br/>带 6 个 toolSpec
+    Note right of C: 决策耗时 ~3.6s
+    C-->>M: stop_reason=tool_use<br/>toolUse(name=generate_prd,<br/>input={raw_input:...})
+    M-->>A: response
+
+    Note right of A: 🔧 Tool 执行
+    A->>E: 执行 generate_prd
+    E->>T: 调用 tool 函数
+    Note right of T: 🧠 LLM #2 — 内容生成
+    T->>I: _invoke(spec, user)
+    I->>M: invoke(prompt)<br/>(无 tools)
+    M->>C: Converse API call<br/>仅 system + messages
+    Note right of C: 内容生成 ~36.71s
+    C-->>M: text(JSON 字符串)
+    M-->>I: response
+    I-->>T: raw text
+    Note over T: _parse_json<br/>+ _coerce_to_text<br/>+ 兜底 7 字段
+    T-->>E: JSON 字符串
+    E-->>A: 把 toolResult 加入 messages
+
+    Note right of A: 🧠 LLM #3 — 总结（丢弃）
+    A->>M: invoke(messages with toolResult)
+    M->>C: Converse API call<br/>带 toolResult 块
+    Note right of C: 总结耗时 ~23.0s
+    C-->>M: 自然语言总结
+    M-->>A: AgentResult
+
+    Note over A: ⚠️ 不读 result.message<br/>直接从 agent.messages<br/>抽最后一个 toolResult
+    A->>A: _extract_tool_result(messages)
+    A-->>F: dict
+    F-->>V: 200 {success,mode,tool,result}
+    V-->>U: ResultView 展示
+
+</pre>
+</div>
+
+<h2>6 个 Tool 各自的作用</h2>
+<div class="note">
+  每个 <code>@tool</code> 对应 <code>SPEC.md</code> 中的一项功能需求 (FR)，把"非结构化输入"转为"特定 schema 的结构化产物"。
+  <strong>主 Agent 把这 6 个 tool 的 docstring 注入 LLM 请求的 toolConfig，由 LLM 自己根据 mode 或颗粒度选择调谁</strong>（FR-07 核心机制）。
+</div>
+
+<div class="tools-grid">
+
+  <div class="tool-card">
+    <div class="tool-head">
+      <span class="tool-num">1</span>
+      <code class="tool-name">generate_prd</code>
+      <span class="tool-fr">FR-01 / V-01</span>
+    </div>
+    <div class="tool-purpose">把一段非结构化需求转成结构化 PRD（7 字段）</div>
+    <div class="tool-row"><span class="tag">触发</span> 用户选 <code>mode=prd</code>；或 LLM 识别到"小颗粒/改文案/调样式"等</div>
+    <div class="tool-row"><span class="tag">入参</span> <code>raw_input: str</code> — 原始需求文本</div>
+    <div class="tool-row"><span class="tag">出参</span>
+      <code>background</code>(需求背景) ·
+      <code>targetUsers</code>(目标用户) ·
+      <code>businessFlow</code>(业务流程) ·
+      <code>boundaryConditions</code>(边界条件) ·
+      <code>acceptanceCriteria</code>(验收标准) ·
+      <code>risks</code>(风险点) ·
+      <code>clarificationNeeded</code>(待澄清问题)
+    </div>
+    <div class="tool-row"><span class="tag">兜底</span> LLM 漏字段或返回 list/dict → <code>_coerce_to_text</code> 平展为字符串；仍空则填占位</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-head">
+      <span class="tool-num">2</span>
+      <code class="tool-name">generate_tech_plan</code>
+      <span class="tool-fr">FR-02 / V-02</span>
+    </div>
+    <div class="tool-purpose">根据 PRD 或大颗粒需求生成可落地的技术方案（9 字段）</div>
+    <div class="tool-row"><span class="tag">触发</span> 用户选 <code>mode=techplan</code>；或 LLM 识别到"重构/核心链路/复杂业务/架构设计"</div>
+    <div class="tool-row"><span class="tag">入参</span> <code>prd_or_input: str</code> · <code>target_platform: str = "backend"</code>（backend/frontend/mobile）</div>
+    <div class="tool-row"><span class="tag">出参</span>
+      <code>targetPlatform</code> ·
+      <code>systemImpact</code> ·
+      <code>moduleChanges</code> ·
+      <code>apiDesign</code> ·
+      <code>dataModelChanges</code> ·
+      <code>stateTransitions</code> ·
+      <code>exceptionHandling</code> ·
+      <code>testStrategy</code> ·
+      <code>deployRollbackPlan</code>
+    </div>
+    <div class="tool-row"><span class="tag">兜底</span> targetPlatform 强制写为入参值；systemImpact 不含平台名时前缀强制写入 <code>[platform]</code></div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-head">
+      <span class="tool-num">3</span>
+      <code class="tool-name">generate_java_code</code>
+      <span class="tool-fr">FR-03 / V-03</span>
+    </div>
+    <div class="tool-purpose">根据任务描述生成可编译的 Java 代码骨架（按分层架构）</div>
+    <div class="tool-row"><span class="tag">触发</span> 用户选 <code>mode=code</code>；或 LLM 识别到"标准 CRUD/接口实现"等中颗粒</div>
+    <div class="tool-row"><span class="tag">入参</span> <code>task_spec: str</code>（如 "UserService 用户管理"） · <code>tech_plan_json: str = "{}"</code></div>
+    <div class="tool-row"><span class="tag">出参</span>
+      <code>interfaceDefinition</code>(接口定义) ·
+      <code>businessImplementation</code>(业务实现) ·
+      <code>dataAccessLayer</code>(Repository/DAO) ·
+      <code>testSkeleton</code>(Spock 测试骨架) ·
+      <code>generatedFilePaths</code>(4 个文件路径)
+    </div>
+    <div class="tool-row"><span class="tag">兜底</span> 自动从 task_spec 提取类名；4 类路径若缺失按约定补齐 (Service.java / ServiceImpl.java / Repository.java / Spec.groovy)</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-head">
+      <span class="tool-num">4</span>
+      <code class="tool-name">design_qa_tests</code>
+      <span class="tool-fr">FR-04 / V-04</span>
+    </div>
+    <div class="tool-purpose">根据 PRD 和接口定义，从 QA 角度设计完整测试用例集</div>
+    <div class="tool-row"><span class="tag">触发</span> 用户选 <code>mode=qa</code>；或 LLM 识别到"测试用例/QA/测试设计"</div>
+    <div class="tool-row"><span class="tag">入参</span> <code>prd_or_input: str</code> · <code>api_definition: str = ""</code></div>
+    <div class="tool-row"><span class="tag">出参</span>
+      <code>testCases: [...]</code>，每条 5 字段：<br>
+      <code>category</code> = <span class="badge-green">NORMAL</span> / <span class="badge-orange">BOUNDARY</span> / <span class="badge-red">EXCEPTION</span> · 三类必须齐全 ·
+      <code>testPoint</code> · <code>precondition</code> · <code>steps</code> · <code>expectedResult</code>
+    </div>
+    <div class="tool-row"><span class="tag">兜底</span> 三类缺失时自动补占位用例；4 字段任一为空填 "（未提供）"；category 大小写归一</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-head">
+      <span class="tool-num">5</span>
+      <code class="tool-name">generate_unit_tests</code>
+      <span class="tool-fr">FR-05 / V-05</span>
+    </div>
+    <div class="tool-purpose">根据 Java 代码生成 Spock 单元测试文件</div>
+    <div class="tool-row"><span class="tag">触发</span> 用户选 <code>mode=unittest</code>；或 LLM 识别到 <code>public class</code> / <code>public interface</code> 等 Java 关键字</div>
+    <div class="tool-row"><span class="tag">入参</span> <code>java_code: str</code> · <code>class_name: str = "Generated"</code></div>
+    <div class="tool-row"><span class="tag">出参</span>
+      <code>className</code>（必须以 Spec 结尾） ·
+      <code>fileContent</code>（完整 Spock 文件） ·
+      <code>whenThenBlockCount</code>（必须 ≥ 3）
+    </div>
+    <div class="tool-row"><span class="tag">兜底</span> className 不以 Spec 结尾自动补；fileContent 不含 <code>extends Specification</code> 自动包裹；when 块数 &lt; 3 自动 pad 占位方法</div>
+  </div>
+
+  <div class="tool-card">
+    <div class="tool-head">
+      <span class="tool-num">6</span>
+      <code class="tool-name">review_code</code>
+      <span class="tool-fr">FR-06 / V-06</span>
+    </div>
+    <div class="tool-purpose">对代码 diff 做多维度审查，输出问题清单</div>
+    <div class="tool-row"><span class="tag">触发</span> 用户选 <code>mode=review</code>；或 LLM 识别到 <code>+/-</code>、<code>@@</code>、<code>diff --git</code> 等 diff 标记</div>
+    <div class="tool-row"><span class="tag">入参</span> <code>code_diff: str</code></div>
+    <div class="tool-row"><span class="tag">出参</span> 5 个数组维度：
+      <code>codeQualityIssues</code> · <code>securityIssues</code> · <code>performanceIssues</code> · <code>designConsistencyIssues</code> · <code>testCoverageIssues</code><br>
+      每条 issue 含 <code>severity</code>(HIGH/MEDIUM/LOW) · <code>description</code> · <code>suggestion</code>
+    </div>
+    <div class="tool-row"><span class="tag">兜底</span> 输入含 password/secret/token 时强制识别为 securityIssues；某维度无问题返 <code>[]</code>；severity 大小写归一</div>
+  </div>
+
+</div>
+
+<h2>这 6 个 Tool 的共同设计规律</h2>
+
+<div class="rules-grid">
+  <div class="rule">
+    <div class="rule-num">1</div>
+    <div class="rule-title">「LLM 生成 → 代码兜底」双层保障</div>
+    <div class="rule-body">
+      LLM 生成 → <code>_parse_json</code>（含截断修复 + 引号修复）→ <code>_coerce_to_text</code> 把 list/dict 平展 → 字段缺失时填占位 / 修正格式。
+      <strong>无论 LLM 输出多离谱，最终输出都符合 schema 合约</strong>，前端展示永远不会因为 LLM 抽风而崩。
+    </div>
+  </div>
+
+  <div class="rule">
+    <div class="rule-num">2</div>
+    <div class="rule-title">通过 <code>_llm</code> 单例（无 tools 的内嵌 Agent）调用 LLM</div>
+    <div class="rule-body">
+      避免在 tool 里再次触发 tool-use loop（否则会无限套娃 — 主 Agent 调 tool，tool 内部又是 Agent，LLM 又看到 6 个 tool 又决策…）。
+      内嵌 Agent 是<strong>纯文本生成器</strong>，它的 messages 每次调用前都被 clear，保持无状态。
+    </div>
+  </div>
+
+  <div class="rule">
+    <div class="rule-num">3</div>
+    <div class="rule-title">Tool 选择是 LLM 的工作，不是代码的工作（FR-07 核心）</div>
+    <div class="rule-body">
+      用户没传 mode 时，主 Agent 的 system_prompt 写明颗粒度判断规则，LLM 看 6 个 tool 的 docstring 自己决定调谁。
+      代码层<strong>不再有</strong> <code>if "重构" in input: return "techplan"</code> 这种脆弱的关键词匹配。
+    </div>
+  </div>
+
+  <div class="rule">
+    <div class="rule-num">4</div>
+    <div class="rule-title">Tool 之间没有依赖（无流水线）</div>
+    <div class="rule-body">
+      每个 tool 都直接吃"原始用户输入"，<strong>不会</strong>先调 <code>generate_prd</code> 再把结果喂给 <code>generate_tech_plan</code>。
+      调 techplan 时不需先有 PRD，调 code 时不需先有 techplan — LLM 自己脑补缺失上下文。
+      代价是每个 tool 拿到的上下文不如完整流水线丰富，但减少了 4-5 次 LLM 往返带来的 2 分钟延迟。
+    </div>
+  </div>
+
+  <div class="rule">
+    <div class="rule-num">5</div>
+    <div class="rule-title">Tool 是「幂等的纯函数」</div>
+    <div class="rule-body">
+      没有任何状态、缓存、知识库。同一 tool 永远输出同样 schema 的 JSON，但因 LLM 的随机性，<strong>相同输入不一定得到相同内容</strong>。
+      要再现某次输出，需要 trace 所有 LLM 请求 / 响应 — 也是 trace.json 存在的原因之一。
+    </div>
+  </div>
+</div>
+
+<h2>13 步真实报文（点击展开）</h2>
+
+    <details class="card" >
+      <summary>
+        <span class="icon">①</span>
+        <span class="title">前端 HTTP 请求</span>
+        <span class="sub">Vue → FastAPI</span>
+        <span class="dt">+0 ms</span>
+        <span class="step-name">frontend_http_request</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>note</div><div class='v'><pre><code class="json">App.vue submit() 通过 fetch 发起</code></pre></div></div><div class='kv'><div class='k'>method</div><div class='v'><pre><code class="json">POST</code></pre></div></div><div class='kv'><div class='k'>url</div><div class='v'><pre><code class="json">http://localhost:8000/api/process</code></pre></div></div><div class='kv'><div class='k'>headers</div><div class='v'><pre><code class="json">{
+  &quot;Content-Type&quot;: &quot;application/json&quot;
+}</code></pre></div></div><div class='kv'><div class='k'>body</div><div class='v'><pre><code class="json">{
+  &quot;input&quot;: &quot;用户需要一个登录功能，支持手机号和密码登录&quot;,
+  &quot;mode&quot;: &quot;prd&quot;
+}</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">②</span>
+        <span class="title">FastAPI 受理</span>
+        <span class="sub">api.main.process_request</span>
+        <span class="dt">+0 ms</span>
+        <span class="step-name">fastapi_handler</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>handler</div><div class='v'><pre><code class="json">api.main.process_request</code></pre></div></div><div class='kv'><div class='k'>pydantic_model</div><div class='v'><pre><code class="json">ProcessRequest(input=str, mode=Optional[str])</code></pre></div></div><div class='kv'><div class='k'>received</div><div class='v'><pre><code class="json">{
+  &quot;input&quot;: &quot;用户需要一个登录功能，支持手机号和密码登录&quot;,
+  &quot;mode&quot;: &quot;prd&quot;
+}</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">③</span>
+        <span class="title">主 Agent 构造 prompt</span>
+        <span class="sub">agent._build_prompt</span>
+        <span class="dt">+1 ms</span>
+        <span class="step-name">main_agent_prompt_built</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>prompt</div><div class='v'><pre><code class="json">用户明确要求生成 PRD。请调用 generate_prd 工具，把以下输入完整作为 raw_input 参数传入。
+
+输入：
+用户需要一个登录功能，支持手机号和密码登录</code></pre></div></div><div class='kv'><div class='k'>rationale</div><div class='v'><pre><code class="json">mode=prd → 直接告诉 LLM 必须调 generate_prd</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">④</span>
+        <span class="title">进入 Strands Agent.invoke()</span>
+        <span class="sub">tool-use loop 开始</span>
+        <span class="dt">+161 ms</span>
+        <span class="step-name">main_agent_invoke_start</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>note</div><div class='v'><pre><code class="json">agent(prompt) — Strands 内部会自动跑 tool-use loop</code></pre></div></div><div class='kv'><div class='k'>initial_messages</div><div class='v'><pre><code class="json">[]</code></pre></div></div><div class='kv'><div class='k'>registered_tools</div><div class='v'><pre><code class="json">[
+  &quot;generate_prd&quot;,
+  &quot;generate_tech_plan&quot;,
+  &quot;generate_java_code&quot;,
+  &quot;design_qa_tests&quot;,
+  &quot;generate_unit_tests&quot;,
+  &quot;review_code&quot;
+]</code></pre></div></div></div>
+    </details>
+    <details class="card llm" open>
+      <summary>
+        <span class="icon">⑤</span>
+        <span class="title">🧠 LLM 调用 #1：决策选哪个 tool</span>
+        <span class="sub">BedrockModel.format_request (with toolConfig)</span>
+        <span class="dt">+161 ms</span>
+        <span class="step-name">llm_request_1</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>role</div><div class='v'><pre><code class="json">main_agent</code></pre></div></div><div class='kv'><div class='k'>modelId</div><div class='v'><pre><code class="json">us.anthropic.claude-sonnet-4-6</code></pre></div></div><div class='kv'><div class='k'>has_tools</div><div class='v'><pre><code class="json">true</code></pre></div></div><div class='kv'><div class='k'>tool_count</div><div class='v'><pre><code class="json">6</code></pre></div></div><div class='kv'><div class='k'>tool_names</div><div class='v'><pre><code class="json">[
+  &quot;generate_prd&quot;,
+  &quot;generate_tech_plan&quot;,
+  &quot;generate_java_code&quot;,
+  &quot;design_qa_tests&quot;,
+  &quot;generate_unit_tests&quot;,
+  &quot;review_code&quot;
+]</code></pre></div></div><div class='kv'><div class='k'>system_prompt_preview</div><div class='v'><pre><code class="json">你是 SpecCoding，AI 辅助研发助手，覆盖从需求理解到代码交付的研发链路。
+
+你拥有以下 6 个工具：
+- generate_prd: 生成结构化 PRD（7 字段）
+- generate_tech_plan: 生成技术方案（9 字段，支持 backend/frontend/mobile）
+- generate_java_code: 生成 Java 代码骨架（接口/实现/DAO/Spock 测试）
+- design_qa_tests: 生成 QA 测试用例集（NORMAL/BOUNDARY/EXCEPTION）
+- generate_unit_tests: 生成 Spock 单元测试（≥3 个 when/then 块）
+- review_code: 代码 diff 审查（5 维度报告）
+
+颗粒度判断规则（用户未指定 mode 时使用）：
+- 小颗粒：改文案 / 调样式 / 小配置 → generate_prd
+- 中颗粒：标准 CRUD / 接口实现 → generate_java_code
+- 大颗粒：复杂业务 / 核心链路 / 重构 / 架构设计 → generate_t</code></pre></div></div><div class='kv'><div class='k'>messages_summary</div><div class='v'><pre><code class="json">[
+  {
+    &quot;role&quot;: &quot;user&quot;,
+    &quot;content_types&quot;: [
+      &quot;text&quot;
+    ]
+  }
+]</code></pre></div></div><div class='kv'><div class='k'>full_body_size_chars</div><div class='v'><pre><code class="json">9226</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">⑥</span>
+        <span class="title">Strands 执行 tool（generate_prd）</span>
+        <span class="sub">tool 内部即将调 LLM</span>
+        <span class="dt">+3719 ms</span>
+        <span class="step-name">tool_inner_llm_call_start</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>system_extra_preview</div><div class='v'><pre><code class="json">你是资深产品经理。请根据下面的需求输入，生成完整的结构化 PRD。
+
+要求：
+1. 必须返回包含以下 7 个字段的 JSON 对象，每个字段的值必须是【字符串】类型（不要数组、不要嵌套对象）：
+   - background：需求背景与业务价值（150-250 字）
+   - targetUsers：目标用户角色及其特征（80-150 字，多个角色用、分隔）
+   - businessFlow：用户使用流程（150-250 字，编号步骤用 \n 分隔）
+   - boundaryConditions：输入限制、容量上限、特殊情况处理（150-250 字）
+   - acceptanceCrit</code></pre></div></div><div class='kv'><div class='k'>user_preview</div><div class='v'><pre><code class="json">用户需要一个登录功能，支持手机号和密码登录</code></pre></div></div></div>
+    </details>
+    <details class="card llm" open>
+      <summary>
+        <span class="icon">⑦</span>
+        <span class="title">🧠 LLM 调用 #2：tool 内部生成 JSON</span>
+        <span class="sub">BedrockModel.format_request (no tools)</span>
+        <span class="dt">+3816 ms</span>
+        <span class="step-name">llm_request_2</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>role</div><div class='v'><pre><code class="json">tool_internal_llm</code></pre></div></div><div class='kv'><div class='k'>modelId</div><div class='v'><pre><code class="json">us.anthropic.claude-sonnet-4-6</code></pre></div></div><div class='kv'><div class='k'>has_tools</div><div class='v'><pre><code class="json">false</code></pre></div></div><div class='kv'><div class='k'>tool_count</div><div class='v'><pre><code class="json">0</code></pre></div></div><div class='kv'><div class='k'>tool_names</div><div class='v'><pre><code class="json">[]</code></pre></div></div><div class='kv'><div class='k'>system_prompt_preview</div><div class='v'><pre><code class="json">你是结构化内容生成器。当用户给你一个任务时，严格按照任务要求返回纯 JSON。不要 markdown 代码块、不要解释文字、不要前后缀。</code></pre></div></div><div class='kv'><div class='k'>messages_summary</div><div class='v'><pre><code class="json">[
+  {
+    &quot;role&quot;: &quot;user&quot;,
+    &quot;content_types&quot;: [
+      &quot;text&quot;
+    ]
+  }
+]</code></pre></div></div><div class='kv'><div class='k'>full_body_size_chars</div><div class='v'><pre><code class="json">3015</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">⑧</span>
+        <span class="title">tool 内部 LLM 完成 + 后处理</span>
+        <span class="sub">_parse_json + _coerce_to_text 兜底</span>
+        <span class="dt">+40433 ms</span>
+        <span class="step-name">tool_inner_llm_call_end</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>elapsed</div><div class='v'><pre><code class="json">36.71</code></pre></div></div><div class='kv'><div class='k'>text_length</div><div class='v'><pre><code class="json">2061</code></pre></div></div><div class='kv'><div class='k'>text_preview</div><div class='v'><pre><code class="json">{&quot;background&quot;: &quot;随着移动互联网的普及，用户对账户安全与登录便捷性的要求日益提高。本需求旨在为产品构建标准化的账户登录入口，支持手机号与密码组合的身份验证方式。通过该功能，用户可快速完成身份认证并进入系统，保障账户数据安全的同时降低登录门槛。该功能是整个用户体系的核心基础模块，直接影响用户留存率与活跃度。完善的登录机制还能有效防止账号被盗用，提升用户对产品的信任感，为后续个人中心、订单管理、权限控制等功能模块提供可靠的身份验证支撑，具有重要的业务价值。&quot;, &quot;targetUsers&quot;: &quot;主要用户角色一：已注册的普通用户，具备基本的手机操作能力，习惯使用手机号作为账号标识，期望登</code></pre></div></div></div>
+    </details>
+    <details class="card llm" open>
+      <summary>
+        <span class="icon">⑨</span>
+        <span class="title">🧠 LLM 调用 #3：让 LLM 总结 toolResult</span>
+        <span class="sub">Strands 默认行为，但我们会丢弃</span>
+        <span class="dt">+40434 ms</span>
+        <span class="step-name">llm_request_3</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>role</div><div class='v'><pre><code class="json">main_agent</code></pre></div></div><div class='kv'><div class='k'>modelId</div><div class='v'><pre><code class="json">us.anthropic.claude-sonnet-4-6</code></pre></div></div><div class='kv'><div class='k'>has_tools</div><div class='v'><pre><code class="json">true</code></pre></div></div><div class='kv'><div class='k'>tool_count</div><div class='v'><pre><code class="json">6</code></pre></div></div><div class='kv'><div class='k'>tool_names</div><div class='v'><pre><code class="json">[
+  &quot;generate_prd&quot;,
+  &quot;generate_tech_plan&quot;,
+  &quot;generate_java_code&quot;,
+  &quot;design_qa_tests&quot;,
+  &quot;generate_unit_tests&quot;,
+  &quot;review_code&quot;
+]</code></pre></div></div><div class='kv'><div class='k'>system_prompt_preview</div><div class='v'><pre><code class="json">你是 SpecCoding，AI 辅助研发助手，覆盖从需求理解到代码交付的研发链路。
+
+你拥有以下 6 个工具：
+- generate_prd: 生成结构化 PRD（7 字段）
+- generate_tech_plan: 生成技术方案（9 字段，支持 backend/frontend/mobile）
+- generate_java_code: 生成 Java 代码骨架（接口/实现/DAO/Spock 测试）
+- design_qa_tests: 生成 QA 测试用例集（NORMAL/BOUNDARY/EXCEPTION）
+- generate_unit_tests: 生成 Spock 单元测试（≥3 个 when/then 块）
+- review_code: 代码 diff 审查（5 维度报告）
+
+颗粒度判断规则（用户未指定 mode 时使用）：
+- 小颗粒：改文案 / 调样式 / 小配置 → generate_prd
+- 中颗粒：标准 CRUD / 接口实现 → generate_java_code
+- 大颗粒：复杂业务 / 核心链路 / 重构 / 架构设计 → generate_t</code></pre></div></div><div class='kv'><div class='k'>messages_summary</div><div class='v'><pre><code class="json">[
+  {
+    &quot;role&quot;: &quot;user&quot;,
+    &quot;content_types&quot;: [
+      &quot;text&quot;
+    ]
+  },
+  {
+    &quot;role&quot;: &quot;assistant&quot;,
+    &quot;content_types&quot;: [
+      &quot;text&quot;,
+      &quot;toolUse&quot;
+    ]
+  },
+  {
+    &quot;role&quot;: &quot;user&quot;,
+    &quot;content_types&quot;: [
+      &quot;toolResult&quot;
+    ]
+  }
+]</code></pre></div></div><div class='kv'><div class='k'>full_body_size_chars</div><div class='v'><pre><code class="json">20369</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">⑩</span>
+        <span class="title">Strands Agent.invoke() 返回</span>
+        <span class="sub">包含完整对话历史</span>
+        <span class="dt">+63453 ms</span>
+        <span class="step-name">main_agent_invoke_end</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>total_seconds</div><div class='v'><pre><code class="json">63.29</code></pre></div></div><div class='kv'><div class='k'>final_messages_count</div><div class='v'><pre><code class="json">4</code></pre></div></div><div class='kv'><div class='k'>stop_reason</div><div class='v'><pre><code class="json">end_turn</code></pre></div></div><div class='kv'><div class='k'>final_assistant_text</div><div class='v'><pre><code class="json">以下是根据您的输入生成的结构化 PRD 文档 📄
+
+---
+
+## 📋 PRD：手机号 + 密码登录功能
+
+---
+
+### 1️⃣ 背景（Background）
+随着移动互联网的普及，用户对账户安全与登录便捷性的要求日益提高。本需求旨在为产品构建标准化的账户登录入口，支持手机号与密码组合的身份验证方式。该功能是整个用户体系的**核心基础模块**，直接影响用户留存率与活跃度，并为个人中心、订单管理、权限控制等后续模块提供可靠的身份验证支撑。
+
+---
+
+### 2️⃣ 目标用户（Target Users）
+| 角色 | 描述 |
+|------|------|
+| 普通已注册用户 | 习惯手机</code></pre></div></div><div class='kv'><div class='k'>note</div><div class='v'><pre><code class="json">LLM 第 3 次调用（总结）的输出 — 我们会丢弃，直接抽 toolResult</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">⑪</span>
+        <span class="title">从 messages 抽 toolResult（关键!）</span>
+        <span class="sub">绕过 LLM 二次总结</span>
+        <span class="dt">+63453 ms</span>
+        <span class="step-name">extract_tool_result</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>selected_tool</div><div class='v'><pre><code class="json">generate_prd</code></pre></div></div><div class='kv'><div class='k'>note</div><div class='v'><pre><code class="json">从 messages 中找到最后一个 success 的 toolResult，json.loads 它的 text content</code></pre></div></div><div class='kv'><div class='k'>result_keys</div><div class='v'><pre><code class="json">[
+  &quot;background&quot;,
+  &quot;targetUsers&quot;,
+  &quot;businessFlow&quot;,
+  &quot;boundaryConditions&quot;,
+  &quot;acceptanceCriteria&quot;,
+  &quot;risks&quot;,
+  &quot;clarificationNeeded&quot;
+]</code></pre></div></div><div class='kv'><div class='k'>result_preview</div><div class='v'><pre><code class="json">{
+  &quot;background&quot;: &quot;随着移动互联网的普及，用户对账户安全与登录便捷性的要求日益提高。本需求旨在为产品构建标准化的账户登录入口，支持手机号与密码组合的身份验证方式。通过该功能，用户可...&quot;,
+  &quot;targetUsers&quot;: &quot;主要用户角色一：已注册的普通用户，具备基本的手机操作能力，习惯使用手机号作为账号标识，期望登录流程简单快捷、操作步骤少。主要用户角色二：企业或平台管理员，对账户...&quot;,
+  &quot;businessFlow&quot;: &quot;1. 用户打开应用或访问网站，进入登录页面。\n2. 用户在「手机号」输入框中输入已注册的11位手机号码。\n3. 用户在「密码」输入框中输入对应账户密码，支持点击...&quot;
+}</code></pre></div></div></div>
+    </details>
+    <details class="card" open>
+      <summary>
+        <span class="icon">⑫</span>
+        <span class="title">完整对话历史（4 条消息）</span>
+        <span class="sub">user → assistant.toolUse → user.toolResult → assistant.text</span>
+        <span class="dt">+63453 ms</span>
+        <span class="step-name">messages_history_dump</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>messages</div><div class='v'><pre><code class="json">[
+  {
+    &quot;index&quot;: 0,
+    &quot;role&quot;: &quot;user&quot;,
+    &quot;content&quot;: [
+      {
+        &quot;text&quot;: &quot;用户明确要求生成 PRD。请调用 generate_prd 工具，把以下输入完整作为 raw_input 参数传入。\n\n输入：\n用户需要一个登录功能，支持手机号和密码登录&quot;
+      }
+    ]
+  },
+  {
+    &quot;index&quot;: 1,
+    &quot;role&quot;: &quot;assistant&quot;,
+    &quot;content&quot;: [
+      {
+        &quot;text&quot;: &quot;好的，我将立即调用 `generate_prd` 工具，为您生成结构化 PRD。&quot;
+      },
+      {
+        &quot;toolUse&quot;: {
+          &quot;toolUseId&quot;: &quot;tooluse_XNTURbp0guXgOzrraxgbxA&quot;,
+          &quot;name&quot;: &quot;generate_prd&quot;,
+          &quot;input&quot;: {
+            &quot;raw_input&quot;: &quot;用户需要一个登录功能，支持手机号和密码登录&quot;
+          }
+        }
+      }
+    ]
+  },
+  {
+    &quot;index&quot;: 2,
+    &quot;role&quot;: &quot;user&quot;,
+    &quot;content&quot;: [
+      {
+        &quot;toolResult&quot;: {
+          &quot;toolUseId&quot;: &quot;tooluse_XNTURbp0guXgOzrraxgbxA&quot;,
+          &quot;status&quot;: &quot;success&quot;,
+          &quot;content&quot;: [
+            {
+              &quot;text&quot;: &quot;{\&quot;background\&quot;: \&quot;随着移动互联网的普及，用户对账户安全与登录便捷性的要求日益提高。本需求旨在为产品构建标准化的账户登录入口，支持手机号与密码组合的身份验证方式。通过该功能，用户可快速完成身份认证并进入系统，保障账户数据安全的同时降低登录门槛。该功能是整个用户体系的核心基础模块，直接影响用户留存率与活跃度。完善的登录机制还能有效防止账号被盗用，提升用户对产品的信任感，为后续个人中心、订单管理、权限控制等功能模块提供可靠的身份验证支撑，具有重要的业务价值。\&quot;, \&quot;targetUsers\&quot;: \&quot;主要用户角色一：已注册的普通用户，具备基本的手机操作能力，习惯使用手机号作为账号标识，期望登录流程简单快捷、操作步骤少。主要用户角色二：企业或平台管理员，对账户安全性要求较高，需要稳定可靠的登录验证机制以保障后台数据安全。主要用户角色三：回流用户，长期未使用产品后重新登录，可能遗忘密码，需要系统提供友好的错误提示与密码找回引导。\&quot;, \&quot;businessFlow\&quot;: \&quot;1. 用户打开应用或访问网站，进入登录页面。\\n2. 用户在「手机号」输入框中输入已注册的11位手机号码。\\n3. 用户在「密码」输入框中输入对应账户密码，支持点击眼睛图标切换密码明文/密文显示。\\n4. 用户点击「登录」按钮，前端对手机号格式与密码非空进行本地校验。\\n5. 校验通过后，系统向服务端发送登录请求，服务端验证手机号与密码是否匹配。\\n6. 验证成功：服务端返回用户身份令牌（Token），前端存储Token并跳转至首页或登录前目标页。\\n7. 验证失败：页面展示对应错误提示信息，用户可修改后重新提交。\\n8. 连续登录失败达到上限后，账号进入临时锁定状态，提示用户等待或前往找回密码。\&quot;, \&quot;boundaryConditions\&quot;: \&quot;手机号限制：仅接受中国大陆11位数字格式，需以1开头，不允许输入字母或特殊字符，超出11位时禁止继续输入。密码限制：长度为8至20位，支持字母、数字及常见特殊字符组合，不允许纯空格密码，输入框最大长度限制为20个字符。连续登录失败限制：同一手机号连续输入错误密码5次后，账号锁定30分钟，期间不允许继续尝试密码登录，但可通过「忘记密码」流程重置密码后解锁。网络异常处理：请求超时或网络不可用时，展示「网络异常，请检查网络后重试」提示，不清空已填写内容。空字段处理：手机号或密码任一为空时，点击登录按钮后对应字段下方展示红色提示文字，按钮不发起网络请求。\&quot;, \&quot;acceptanceCriteria\&quot;: \&quot;1. 手机号输入框仅允许输入数字，输入非数字字符时自动过滤，长度上限为11位。\\n2. 密码输入框默认以密文展示，点击切换图标后变为明文，再次点击恢复密文。\\n3. 手机号或密码为空时，点击「登录」按钮，对应输入框下方展示错误提示，不发起接口请求。\\n4. 输入正确的已注册手机号与密码，点击登录后2秒内成功跳转至目标页面，本地正确存储Token。\\n5. 输入正确手机号但错误密码，登录失败并展示「手机号或密码错误」提示，不暴露具体错误原因。\\n6. 同一账号连续5次登录失败后，提示账号已锁定及解锁剩余时间，登录按钮变为不可点击状态。\\n7. 在弱网或断网环境下点击登录，页面展示网络异常提示，已填写内容不丢失。\\n8. 登录成功后退出再次打开应用，Token有效期内自动跳过登录页直接进入首页。\&quot;, \&quot;risks\&quot;: \&quot;安全风险：密码以明文传输存在泄露风险，需确保接口全程使用HTTPS加密传输，服务端存储密码时必须使用不可逆加密算法（如bcrypt）处理，避免数据库泄露导致密码暴露。暴力破解风险：若未做登录频率限制，攻击者可通过自动化脚本枚举密码，需结合IP频率限制与账号锁定机制双重防护。Token安全风险：Token若存储在不安全位置（如localStorage）可能被XSS攻击窃取，建议评估使用HttpOnly Cookie存储方案。兼容性风险：不同手机系统键盘弹起可能导致输入框被遮挡，需在主流机型（iOS/Android）上进行充分测试。产品体验风险：错误提示过于模糊会造成用户困惑，过于详细又会带来安全隐患，需在两者之间取得平衡。\&quot;, \&quot;clarificationNeeded\&quot;: \&quot;1. 是否需要支持「记住密码」或「自动登录」功能？若支持，Token有效期应设置为多长时间？\\n2. 账号锁定30分钟是否为最终方案？锁定期间是否发送短信通知用户？\\n3. 是否需要在登录页提供「快捷登录」入口（如短信验证码登录）？本期是否一并实现？\\n4. 登录成功后的跳转逻辑：是否需要区分「首次登录」与「非首次登录」，分别跳转至新手引导页或首页？\\n5. 是否需要支持多端同时登录？还是登录新设备后踢出旧设备的登录状态？\\n6. 「忘记密码」功能是否在本期范围内，还是作为独立需求排期？\\n7. 是否有第三方安全审计或等保合规要求，需要在登录环节增加额外的安全措施？\&quot;}&quot;
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    &quot;index&quot;: 3,
+    &quot;role&quot;: &quot;assistant&quot;,
+    &quot;content&quot;: [
+      {
+        &quot;text&quot;: &quot;以下是根据您的输入生成的结构化 PRD 文档 📄\n\n---\n\n## 📋 PRD：手机号 + 密码登录功能\n\n---\n\n### 1️⃣ 背景（Background）\n随着移动互联网的普及，用户对账户安全与登录便捷性的要求日益提高。本需求旨在为产品构建标准化的账户登录入口，支持手机号与密码组合的身份验证方式。该功能是整个用户体系的**核心基础模块**，直接影响用户留存率与活跃度，并为个人中心、订单管理、权限控制等后续模块提供可靠的身份验证支撑。\n\n---\n\n### 2️⃣ 目标用户（Target Users）\n| 角色 | 描述 |\n|------|------|\n| 普通已注册用户 | 习惯手机号登录，期望操作简单快捷 |\n| 企业/平台管理员 | 对安全性要求高，需要稳定可靠的验证机制 |\n| 回流用户 | 长期未使用，可能忘记密码，需友好的错误提示与找回密码引导 |\n\n---\n\n### 3️⃣ 业务流程（Business Flow）\n```\n用户进入登录页\n    ↓\n输入 11 位手机号 + 密码（支持明文/密文切换）\n    ↓\n点击「登录」→ 前端本地校验（格式 + 非空）\n ...&quot;
+      }
+    ]
+  }
+]</code></pre></div></div></div>
+    </details>
+    <details class="card" >
+      <summary>
+        <span class="icon">⑬</span>
+        <span class="title">FastAPI 响应回前端</span>
+        <span class="sub">FastAPI → Vue</span>
+        <span class="dt">+63453 ms</span>
+        <span class="step-name">frontend_http_response</span>
+      </summary>
+      <div class="body"><div class='kv'><div class='k'>http_status</div><div class='v'><pre><code class="json">200</code></pre></div></div><div class='kv'><div class='k'>headers</div><div class='v'><pre><code class="json">{
+  &quot;Content-Type&quot;: &quot;application/json&quot;
+}</code></pre></div></div><div class='kv'><div class='k'>body</div><div class='v'><pre><code class="json">{
+  &quot;success&quot;: true,
+  &quot;mode&quot;: &quot;prd&quot;,
+  &quot;tool&quot;: &quot;generate_prd&quot;,
+  &quot;result&quot;: {
+    &quot;background&quot;: &quot;随着移动互联网的普及，用户对账户安全与登录便捷性的要求日益提高。本需求旨在为产品构建标准化的账户登录入口，支持手机号与密码组合的身份验证方式。通过该功能，用户可快速完成身份认证并进入系统，保障账户数据安全的同时降低登录门槛。该功能是整个用户体系的核心基础模块，直接影响用户留存率与活跃度。完善的登录机制还能有效防止账号被盗用，提升用户对产品的信任感，为后续个人中心、订单管理、权限控制等功能模块提供可靠的身份验证支撑，具有重要的业务价值。&quot;,
+    &quot;targetUsers&quot;: &quot;主要用户角色一：已注册的普通用户，具备基本的手机操作能力，习惯使用手机号作为账号标识，期望登录流程简单快捷、操作步骤少。主要用户角色二：企业或平台管理员，对账户安全性要求较高，需要稳定可靠的登录验证机制以保障后台数据安全。主要用户角色三：回流用户，长期未使用产品后重新登录，可能遗忘密码，需要系统提供友好的错误提示与密码找回引导。&quot;,
+    &quot;businessFlow&quot;: &quot;1. 用户打开应用或访问网站，进入登录页面。\n2. 用户在「手机号」输入框中输入已注册的11位手机号码。\n3. 用户在「密码」输入框中输入对应账户密码，支持点击眼睛图标切换密码明文/密文显示。\n4. 用户点击「登录」按钮，前端对手机号格式与密码非空进行本地校验。\n5. 校验通过后，系统向服务端发送登录请求，服务端验证手机号与密码是否匹配。\n6. 验证成功：服务端返回用户身份令牌（Token），前端存储Token并跳转至首页或登录前目标页。\n7. 验证失败：页面展示对应错误提示信息，用户可修改后重新提交。\n8. 连续登录失败达到上限后，账号进入临时锁定状态，提示用户等待或前往找回密码。&quot;,
+    &quot;boundaryConditions&quot;: &quot;手机号限制：仅接受中国大陆11位数字格式，需以1开头，不允许输入字母或特殊字符，超出11位时禁止继续输入。密码限制：长度为8至20位，支持字母、数字及常见特殊字符组合，不允许纯空格密码，输入框最大长度限制为20个字符。连续登录失败限制：同一手机号连续输入错误密码5次后，账号锁定30分钟，期间不允许继续尝试密码登录，但可通过「忘记密码」流程重置密码后解锁。网络异常处理：请求超时或网络不可用时，展示「网络异常，请检查网络后重试」提示，不清空已填写内容。空字段处理：手机号或密码任一为空时，点击登录按钮后对应字段下方展示红色提示文字，按钮不发起网络请求。&quot;,
+    &quot;acceptanceCriteria&quot;: &quot;1. 手机号输入框仅允许输入数字，输入非数字字符时自动过滤，长度上限为11位。\n2. 密码输入框默认以密文展示，点击切换图标后变为明文，再次点击恢复密文。\n3. 手机号或密码为空时，点击「登录」按钮，对应输入框下方展示错误提示，不发起接口请求。\n4. 输入正确的已注册手机号与密码，点击登录后2秒内成功跳转至目标页面，本地正确存储Token。\n5. 输入正确手机号但错误密码，登录失败并展示「手机号或密码错误」提示，不暴露具体错误原因。\n6. 同一账号连续5次登录失败后，提示账号已锁定及解锁剩余时间，登录按钮变为不可点击状态。\n7. 在弱网或断网环境下点击登录，页面展示网络异常提示，已填写内容不丢失。\n8. 登录成功后退出再次打开应用，Token有效期内自动跳过登录页直接进入首页。&quot;,
+    &quot;risks&quot;: &quot;安全风险：密码以明文传输存在泄露风险，需确保接口全程使用HTTPS加密传输，服务端存储密码时必须使用不可逆加密算法（如bcrypt）处理，避免数据库泄露导致密码暴露。暴力破解风险：若未做登录频率限制，攻击者可通过自动化脚本枚举密码，需结合IP频率限制与账号锁定机制双重防护。Token安全风险：Token若存储在不安全位置（如localStorage）可能被XSS攻击窃取，建议评估使用HttpOnly Cookie存储方案。兼容性风险：不同手机系统键盘弹起可能导致输入框被遮挡，需在主流机型（iOS/Android）上进行充分测试。产品体验风险：错误提示过于模糊会造成用户困惑，过于详细又会带来安全隐患，需在两者之间取得平衡。&quot;,
+    &quot;clarificationNeeded&quot;: &quot;1. 是否需要支持「记住密码」或「自动登录」功能？若支持，Token有效期应设置为多长时间？\n2. 账号锁定30分钟是否为最终方案？锁定期间是否发送短信通知用户？\n3. 是否需要在登录页提供「快捷登录」入口（如短信验证码登录）？本期是否一并实现？\n4. 登录成功后的跳转逻辑：是否需要区分「首次登录」与「非首次登录」，分别跳转至新手引导页或首页？\n5. 是否需要支持多端同时登录？还是登录新设备后踢出旧设备的登录状态？\n6. 「忘记密码」功能是否在本期范围内，还是作为独立需求排期？\n7. 是否有第三方安全审计或等保合规要求，需要在登录环节增加额外的安全措施？&quot;
+  }
+}</code></pre></div></div><div class='kv'><div class='k'>total_seconds</div><div class='v'><pre><code class="json">63.29</code></pre></div></div></div>
+    </details>
+
+<footer>
+生成时间：2026-05-21T12:31:12 ·
+trace 来源：<code>case4/speccoding-agent/trace.json</code> ·
+模式：标准 Agent + Tool-Use
+</footer>
+
+<script>
+mermaid.initialize({
+  startOnLoad: true,
+  theme: 'default',
+  sequence: { wrap: true, useMaxWidth: true, mirrorActors: false }
+});
+</script>
+
+</body>
+</html>
